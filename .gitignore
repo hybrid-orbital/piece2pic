@@ -1,0 +1,7 @@
+/result
+/result-*
+/.direnv/
+*.pem
+*.key
+*.p12
+*.pfx

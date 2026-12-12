@@ -1,0 +1,171 @@
+import {canvas, edit} from './crop.js'
+
+const select = selector => document.querySelector(selector)
+const video = select('video'), map = select('#map'), still = select('#still')
+const start = select('#start'), hint = select('#hint'), result = select('#result')
+const brush = map.getContext('2d'), patch = canvas(96)
+const reader = patch.getContext('2d', {willReadFrequently:true})
+let reference, worker, stream, pending, timer, snapshot
+
+function message(text) {
+  result.hidden = !text
+  result.textContent = text
+}
+
+function render({hits, texture}) {
+  pending = false
+  brush.drawImage(reference, 0, 0)
+  const best = hits[0]
+  if (texture < 3) return message('画面缺少纹理，请调整对焦或换一块试试')
+  if (!best || best.score > 36) return message('未找到可靠位置，请调整距离或光线')
+  const weak = texture < 8 || best.score > 24 || hits[1]?.score - best.score < 2
+  const unit = Math.max(map.width, map.height) / 380
+  for (const hit of [...hits].reverse()) {
+    const weight = Math.exp((best.score - hit.score) / 6)
+    if (weight < .08) continue
+    brush.save()
+    brush.translate(hit.left, hit.top)
+    brush.rotate(hit.angle)
+    brush.globalAlpha = .26 + .74 * weight
+    const radius = Math.max(10 * unit, hit.radius * 1.6)
+    brush.beginPath()
+    brush.rect(-radius, -radius, 2 * radius, 2 * radius)
+    brush.fillStyle = '#fff23060'
+    brush.fill()
+    brush.moveTo(0, radius * .6)
+    brush.lineTo(0, -radius * .6)
+    brush.lineTo(-radius * .38, -radius * .2)
+    brush.moveTo(0, -radius * .6)
+    brush.lineTo(radius * .38, -radius * .2)
+    for (const [color, width] of [['#133d39', 4], ['#ffff5a', 2]]) {
+      brush.strokeStyle = color
+      brush.lineWidth = unit * width
+      brush.stroke()
+    }
+    brush.restore()
+  }
+  const angle = (Math.round(best.angle * 180 / Math.PI) + 540) % 360 - 180
+  message(weak ? '匹配不确定 · 请换个距离或对准更多纹理' : `最亮处 · ${Math.abs(angle) < 5 ? '方向基本正确' : `${angle > 0 ? '顺' : '逆'}时针转约 ${Math.abs(angle)}°`}`)
+}
+
+function index() {
+  worker?.terminate()
+  pending = false
+  worker = new Worker('worker.js', {type:'module'})
+  worker.onmessage = event => render(event.data)
+  worker.onerror = () => { stop(); message('识别模块加载失败，请使用现代浏览器通过网页服务打开') }
+  brush.drawImage(reference, 0, 0)
+  worker.postMessage({image:brush.getImageData(0, 0, map.width, map.height), pieces:Number(select('#count').value)})
+  if (snapshot) analyze(snapshot)
+}
+
+function stop() {
+  clearInterval(timer)
+  stream?.getTracks().forEach(track => track.stop())
+  stream = video.srcObject = null
+  start.textContent = '开启实时识别'
+  hint.textContent = '拼块居中，主体宽约为圆圈的 1.5 倍'
+}
+
+function setReference(source) {
+  stop()
+  reference = source
+  snapshot = null
+  map.width = source.width
+  map.height = source.height
+  select('#board').classList.remove('preview')
+  select('#badge').hidden = select('#demo').hidden = still.hidden = true
+  start.disabled = select('#photo').disabled = select('#full').hidden = false
+  hint.hidden = false
+  message('')
+  index()
+}
+
+function analyze(source) {
+  if (pending) return
+  const live = source === video
+  const width = live ? video.videoWidth : source.width
+  const height = live ? video.videoHeight : source.height
+  if (!width || !height) return
+  const size = live ? select('#guide').offsetWidth / Math.max(video.clientWidth / width, video.clientHeight / height) : Math.min(width, height) * .65
+  reader.drawImage(source, (width-size)/2, (height-size)/2, size, size, 0, 0, 96, 96)
+  pending = true
+  worker.postMessage({patch:reader.getImageData(0, 0, 96, 96)})
+}
+
+function single(source) {
+  stop()
+  snapshot = source
+  still.hidden = false
+  hint.hidden = true
+  still.width = select('#view').clientWidth * 2
+  still.height = select('#view').clientHeight * 2
+  const context = still.getContext('2d')
+  const size = select('#guide').offsetWidth * 2 / .65
+  context.drawImage(source, (still.width - size)/2, (still.height - size)/2, size, size)
+  message('正在匹配…')
+  if (pending) index()
+  else analyze(source)
+}
+
+start.onclick = async () => {
+  if (stream) return stop()
+  if (!navigator.mediaDevices?.getUserMedia) return message('实时相机需要 HTTPS 或 localhost，可改用单张识别')
+  start.disabled = true
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}, width:{ideal:1280}}, audio:false})
+    video.srcObject = stream
+    await video.play()
+    snapshot = null
+    still.hidden = true
+    hint.hidden = false
+    start.textContent = '暂停识别'
+    timer = setInterval(() => analyze(video), 220)
+  } catch {
+    stop()
+    message('相机不可用，请检查权限或使用单张识别')
+  } finally { start.disabled = false }
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden && stream) stop() })
+select('#settings').onclick = () => select('#options').showModal()
+select('#options').onclose = () => { if (reference) index() }
+select('#full').onclick = () => {
+  select('#zoom img').src = map.toDataURL()
+  select('#zoom').showModal()
+}
+select('#photo').disabled = true
+for (const [button, input] of [['#take','#capture'], ['#upload','#album'], ['#photo','#piece']]) {
+  select(button).onclick = () => { if (stream) stop(); select(input).click() }
+  select(input).onchange = event => {
+    const file = event.target.files[0]
+    event.target.value = ''
+    if (!file) return
+    edit(file, input === '#piece', source => {
+      if (input === '#piece') return single(source)
+      setReference(source)
+      start.click()
+    }).catch(() => message('图片读取失败，请换一张照片'))
+  }
+}
+
+const scene = new Image()
+select('#board').classList.add('preview')
+scene.onload = () => {
+  if (reference) return
+  map.width = scene.width
+  map.height = scene.height
+  brush.drawImage(scene, 0, 0)
+}
+scene.src = 'coast.svg'
+select('#demo').onclick = async () => {
+  await scene.decode()
+  const source = canvas(scene.width, scene.height)
+  source.getContext('2d').drawImage(scene, 0, 0)
+  setReference(source)
+  select('#badge').hidden = false
+  const sample = canvas(136), context = sample.getContext('2d')
+  context.translate(68, 68)
+  context.rotate(-.74)
+  context.drawImage(scene, -780, -305)
+  single(sample)
+}

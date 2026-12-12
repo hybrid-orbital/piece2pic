@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Piece2Pic · 拼图助手</title>
+<link rel="stylesheet" href="style.css">
+<body>
+<main>
+  <header><svg viewBox="0 0 32 32" width="33" fill="#167357"><path d="M3 7h8a5 5 0 1 1 10 0h6v8a5 5 0 1 0 0 10v5H3v-7a5 5 0 1 0 0-10Z"/></svg>Piece2Pic<button id="settings" aria-label="设置"><svg viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h10m4 0h4"/><circle cx="10" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/></svg></button></header>
+  <section>
+    <h2><span>01</span>拼图原图<button id="demo">试用示例 ↗</button></h2>
+    <div id="board"><canvas id="map"></canvas><small id="badge">示例图</small><button id="full" hidden aria-label="放大原图"><svg viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button></div>
+    <div class="actions"><button class="primary" id="take"><svg viewBox="0 0 24 24"><path d="M3 6h5l2-3h4l2 3h5v14H3Z"/><circle cx="12" cy="13" r="4"/></svg>拍摄原图</button><button id="upload"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m4 18 5-5 3 3 4-5 5 6"/></svg>从相册选择</button></div>
+  </section>
+  <section id="scanner">
+    <h2><span>02</span>识别拼图块<button id="photo">单张识别</button></h2>
+    <div id="view"><video muted playsinline autoplay></video><canvas id="still" hidden></canvas><div id="guide"></div><b id="hint">先添加原图，再将拼块对准圆心</b></div>
+    <p id="result" role="status" hidden></p>
+    <button id="start" class="primary" disabled>开启实时识别</button>
+  </section>
+  <footer>仅在本机处理 · 照片不会上传</footer>
+</main>
+<input type="file" accept="image/*" capture="environment" id="capture" hidden>
+<input type="file" accept="image/*" id="album" hidden>
+<input type="file" accept="image/*" id="piece" hidden>
+<dialog id="crop"><h2 id="cropTitle">拖动四角，对齐画面边缘</h2><canvas id="editor"></canvas><div class="actions"><button id="cancel">取消</button><button id="rotate">旋转 90°</button><button class="primary" id="confirm">确认</button></div></dialog>
+<dialog id="options"><form method="dialog"><h2>匹配设置</h2><label>拼图块数 <input id="count" type="number" placeholder="自动" min="20" max="5000"></label><p>留空可自动搜索多种大小。已知块数时填写，有助于缩小搜索范围。</p><p>让拼块主体宽度约为圆圈的 1.5 倍。越亮的位置越可能匹配，角度表示手中拼块需要旋转的方向。</p><button class="primary">完成</button></form></dialog>
+<dialog id="zoom"><img alt="放大匹配结果"><button onclick="this.parentElement.close()">关闭</button></dialog>
+<script type="module" src="app.js"></script>
+</body></html>
