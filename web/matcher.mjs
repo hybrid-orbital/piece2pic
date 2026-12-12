@@ -1,3 +1,5 @@
+import {normalizePiece} from './foreground.mjs'
+
 function features(image, step) {
   const width = Math.floor(image.width / step), height = Math.floor(image.height / step)
   const data = new Int16Array(width * height * 3)
@@ -34,7 +36,7 @@ export function buildIndex(image, pieces) {
   return {fine, coarse:features(image, step), pieces, white:highlights(samples)}
 }
 
-function describe(patch, white) {
+function centralRegion(patch) {
   const {width, data} = features(patch, 3)
   const points = [], border = []
   for (let row = 0; row < width; row++) {
@@ -64,6 +66,11 @@ function describe(patch, white) {
     return true
   })
   if (valid.length < 90) valid = points.filter(point => point.radius < .22)
+  return valid
+}
+
+function describe(patch, white) {
+  const valid = normalizePiece(patch) || centralRegion(patch)
   const gain = Math.min(1.23, Math.max(.65, white/Math.max(1,highlights(valid.map(point => point.light)))))
   const bright = valid.filter(point => point.light*gain > white*.89 && Math.abs(point.hue)<42)
   const cast = bright.length > 8 ? bright.reduce((sum, point) => sum+point.tint,0)/bright.length : 0

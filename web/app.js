@@ -1,4 +1,5 @@
 import {canvas, edit} from './crop.js'
+import {findPiece} from './foreground.mjs'
 
 const select = selector => document.querySelector(selector)
 const video = select('video'), map = select('#map'), still = select('#still')
@@ -97,8 +98,31 @@ function analyze(source) {
   const size = live ? select('#guide').offsetWidth / (.78 * Math.max(video.clientWidth / width, video.clientHeight / height)) : Math.min(width, height)
   reader.imageSmoothingQuality = 'high'
   reader.drawImage(source, (width-size)/2, (height-size)/2, size, size, 0, 0, 96, 96)
+  let pixels = reader.getImageData(0, 0, 96, 96)
+  let region = findPiece(pixels)
+  let sampleSize = size
+  if (!live && (!region || region.scale >= 73 || region.clipped ||
+      Math.hypot(region.centerX-47.5, region.centerY-47.5) > 9)) {
+    const inner = size*.72
+    reader.drawImage(source, (width-inner)/2, (height-inner)/2, inner, inner, 0, 0, 96, 96)
+    const candidate = reader.getImageData(0, 0, 96, 96)
+    const centered = findPiece(candidate)
+    if (centered && centered.scale < 86 && !centered.clipped) {
+      region = centered
+      pixels = candidate
+      sampleSize = inner
+    }
+  }
+  if (region && region.scale < 73) {
+    const unit = sampleSize/96
+    const side = region.scale*unit*1.1
+    const left = Math.min(width-side, Math.max(0, width/2 + (region.centerX-47.5)*unit - side/2))
+    const top = Math.min(height-side, Math.max(0, height/2 + (region.centerY-47.5)*unit - side/2))
+    reader.drawImage(source, left, top, side, side, 0, 0, 96, 96)
+    pixels = reader.getImageData(0, 0, 96, 96)
+  }
   pending = true
-  worker.postMessage({patch:reader.getImageData(0, 0, 96, 96), live})
+  worker.postMessage({patch:pixels, live})
 }
 
 function single(source) {

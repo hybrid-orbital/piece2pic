@@ -47,7 +47,7 @@ export async function edit(file, piece, done) {
   source.getContext('2d').drawImage(photo, 0, 0, source.width, source.height)
   const editor = document.querySelector('#editor'), dialog = document.querySelector('#crop')
   const context = editor.getContext('2d')
-  let corners, active
+  let corners, active, center
   function draw() {
     context.drawImage(source, 0, 0)
     const unit = editor.width / editor.getBoundingClientRect().width
@@ -68,15 +68,22 @@ export async function edit(file, piece, done) {
       context.stroke()
     }
   }
+  function frame(left, top, size) {
+    const half = size/2
+    center = {
+      left: Math.max(half, Math.min(source.width-half, left)),
+      top: Math.max(half, Math.min(source.height-half, top))
+    }
+    corners = [[0,0],[1,0],[1,1],[0,1]].map(([column,row]) => ({
+      left: center.left + (column-.5)*(piece ? size : source.width),
+      top: center.top + (row-.5)*(piece ? size : source.height)
+    }))
+    draw()
+  }
   function reset() {
     editor.width = source.width
     editor.height = source.height
-    const size = .4 * Math.min(source.width, source.height)
-    corners = [[0,0],[1,0],[1,1],[0,1]].map(([column,row]) => ({
-      left: source.width/2 + (column-.5)*(piece ? size : source.width),
-      top: source.height/2 + (row-.5)*(piece ? size : source.height)
-    }))
-    draw()
+    frame(source.width/2, source.height/2, .4*Math.min(source.width, source.height))
   }
   function position(event) {
     const box = editor.getBoundingClientRect()
@@ -87,10 +94,20 @@ export async function edit(file, piece, done) {
     const point = position(event)
     const distance = corner => Math.hypot(corner.left - point.left, corner.top - point.top)
     active = [...corners].sort((first, second) => distance(first) - distance(second))[0]
+    if (piece && distance(active) > 17*editor.width/editor.getBoundingClientRect().width) {
+      active = 'move'
+      frame(point.left, point.top, corners[1].left-corners[0].left)
+    }
   }
   editor.onpointermove = event => {
     if (!active) return
-    Object.assign(active, position(event))
+    const point = position(event)
+    if (active === 'move') return frame(point.left, point.top, corners[1].left-corners[0].left)
+    if (piece) {
+      const size = 2*Math.max(Math.abs(point.left-center.left), Math.abs(point.top-center.top))
+      return frame(center.left, center.top, Math.min(source.width, source.height, Math.max(96, size)))
+    }
+    Object.assign(active, point)
     draw()
   }
   editor.onlostpointercapture = () => { active = null }
@@ -102,7 +119,7 @@ export async function edit(file, piece, done) {
     source = rotated
     reset()
   }
-  document.querySelector('#cropTitle').textContent = piece ? '拼块居中，含凸起约占框宽的 ¾' : '拖动四角，对齐原图边缘'
+  document.querySelector('#cropTitle').textContent = piece ? '点选拼块，拖动框角调整大小' : '拖动四角，对齐原图边缘'
   document.querySelector('#cancel').onclick = () => dialog.close()
   document.querySelector('#confirm').onclick = () => {
     try {
