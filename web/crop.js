@@ -71,7 +71,11 @@ export async function edit(file, piece, done) {
   function reset() {
     editor.width = source.width
     editor.height = source.height
-    corners = [[0,0],[1,0],[1,1],[0,1]].map(([column,row]) => ({left: column * source.width, top: row * source.height}))
+    const size = .4 * Math.min(source.width, source.height)
+    corners = [[0,0],[1,0],[1,1],[0,1]].map(([column,row]) => ({
+      left: source.width/2 + (column-.5)*(piece ? size : source.width),
+      top: source.height/2 + (row-.5)*(piece ? size : source.height)
+    }))
     draw()
   }
   function position(event) {
@@ -98,7 +102,7 @@ export async function edit(file, piece, done) {
     source = rotated
     reset()
   }
-  document.querySelector('#cropTitle').textContent = piece ? '框住拼块主体，不含凸起' : '拖动四角，对齐原图边缘'
+  document.querySelector('#cropTitle').textContent = piece ? '拼块居中，含凸起约占框宽的 ¾' : '拖动四角，对齐原图边缘'
   document.querySelector('#cancel').onclick = () => dialog.close()
   document.querySelector('#confirm').onclick = () => {
     try {

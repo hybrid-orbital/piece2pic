@@ -64,7 +64,7 @@ function stop() {
   stream?.getTracks().forEach(track => track.stop())
   stream = video.srcObject = null
   start.textContent = '开启实时识别'
-  hint.textContent = '拼块居中，主体宽约为圆圈的 1.5 倍'
+  hint.textContent = '拼块居中，连同凸起刚好放入圆圈'
 }
 
 function setReference(source) {
@@ -87,7 +87,8 @@ function analyze(source) {
   const width = live ? video.videoWidth : source.width
   const height = live ? video.videoHeight : source.height
   if (!width || !height) return
-  const size = live ? select('#guide').offsetWidth / Math.max(video.clientWidth / width, video.clientHeight / height) : Math.min(width, height) * .65
+  const size = live ? select('#guide').offsetWidth / (.78 * Math.max(video.clientWidth / width, video.clientHeight / height)) : Math.min(width, height)
+  reader.imageSmoothingQuality = 'high'
   reader.drawImage(source, (width-size)/2, (height-size)/2, size, size, 0, 0, 96, 96)
   pending = true
   worker.postMessage({patch:reader.getImageData(0, 0, 96, 96)})
@@ -101,7 +102,7 @@ function single(source) {
   still.width = select('#view').clientWidth * 2
   still.height = select('#view').clientHeight * 2
   const context = still.getContext('2d')
-  const size = select('#guide').offsetWidth * 2 / .65
+  const size = select('#guide').offsetWidth * 2 / .78
   context.drawImage(source, (still.width - size)/2, (still.height - size)/2, size, size)
   message('正在匹配…')
   if (pending) index()
@@ -163,8 +164,8 @@ select('#demo').onclick = async () => {
   source.getContext('2d').drawImage(scene, 0, 0)
   setReference(source)
   select('#badge').hidden = false
-  const sample = canvas(136), context = sample.getContext('2d')
-  context.translate(68, 68)
+  const sample = canvas(256), context = sample.getContext('2d')
+  context.translate(128, 128)
   context.rotate(-.74)
   context.drawImage(scene, -780, -305)
   single(sample)

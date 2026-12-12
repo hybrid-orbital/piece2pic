@@ -24,7 +24,7 @@
 <input type="file" accept="image/*" id="album" hidden>
 <input type="file" accept="image/*" id="piece" hidden>
 <dialog id="crop"><h2 id="cropTitle">拖动四角，对齐画面边缘</h2><canvas id="editor"></canvas><div class="actions"><button id="cancel">取消</button><button id="rotate">旋转 90°</button><button class="primary" id="confirm">确认</button></div></dialog>
-<dialog id="options"><form method="dialog"><h2>匹配设置</h2><label>拼图块数 <input id="count" type="number" placeholder="自动" min="20" max="5000"></label><p>留空可自动搜索多种大小。已知块数时填写，有助于缩小搜索范围。</p><p>让拼块主体宽度约为圆圈的 1.5 倍。越亮的位置越可能匹配，角度表示手中拼块需要旋转的方向。</p><button class="primary">完成</button></form></dialog>
+<dialog id="options"><form method="dialog"><h2>匹配设置</h2><label>拼图块数 <input id="count" type="number" placeholder="自动" min="20" max="5000"></label><p>留空可自动搜索多种大小。已知块数时填写，有助于缩小搜索范围。</p><p>让拼块和凸起刚好放入圆圈，尽量保持背景简单。越亮的位置越可能匹配，角度表示手中拼块需要旋转的方向。</p><button class="primary">完成</button></form></dialog>
 <dialog id="zoom"><img alt="放大匹配结果"><button onclick="this.parentElement.close()">关闭</button></dialog>
 <script type="module" src="app.js"></script>
 </body></html>
