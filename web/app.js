@@ -12,11 +12,18 @@ function message(text) {
   result.textContent = text
 }
 
-function render({hits, texture}) {
+function render({hits, texture, confirmed}) {
   pending = false
   brush.drawImage(reference, 0, 0)
   const best = hits[0]
   if (texture < 3) return message('画面缺少纹理，请调整对焦或换一块试试')
+  if (confirmed === false) {
+    if (texture < 8) return message('纹理不足 · 请检查对焦，避开反光')
+    if (!best || best.score >= 22 || hits[1]?.score-best.score <= 1.5) {
+      return message('位置不明确 · 请稍微改变距离，露出完整拼块')
+    }
+    return message('正在确认位置 · 请保持拼块清晰、稳定')
+  }
   if (!best || best.score > 36) return message('未找到可靠位置，请调整距离或光线')
   const weak = texture < 8 || best.score > 24 || hits[1]?.score - best.score < 2
   const unit = Math.max(map.width, map.height) / 380
@@ -44,7 +51,7 @@ function render({hits, texture}) {
     }
     brush.restore()
   }
-  const angle = (Math.round(best.angle * 180 / Math.PI) + 540) % 360 - 180
+  const angle = (Math.round(best.angle * 180 / Math.PI) % 360 + 540) % 360 - 180
   message(weak ? '匹配不确定 · 请换个距离或对准更多纹理' : `最亮处 · ${Math.abs(angle) < 5 ? '方向基本正确' : `${angle > 0 ? '顺' : '逆'}时针转约 ${Math.abs(angle)}°`}`)
 }
 
@@ -91,7 +98,7 @@ function analyze(source) {
   reader.imageSmoothingQuality = 'high'
   reader.drawImage(source, (width-size)/2, (height-size)/2, size, size, 0, 0, 96, 96)
   pending = true
-  worker.postMessage({patch:reader.getImageData(0, 0, 96, 96)})
+  worker.postMessage({patch:reader.getImageData(0, 0, 96, 96), live})
 }
 
 function single(source) {
@@ -121,7 +128,10 @@ start.onclick = async () => {
     still.hidden = true
     hint.hidden = false
     start.textContent = '暂停识别'
-    timer = setInterval(() => analyze(video), 220)
+    brush.drawImage(reference, 0, 0)
+    message('正在搜索 · 请保持拼块清晰、稳定')
+    worker.postMessage({reset:true})
+    timer = setInterval(() => analyze(video), 120)
   } catch {
     stop()
     message('相机不可用，请检查权限或使用单张识别')

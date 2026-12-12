@@ -1,7 +1,13 @@
-import {buildIndex, match} from './matcher.mjs'
+import {buildIndex, liveMatcher, match} from './matcher.mjs'
 
-let reference
+let reference, track
 self.onmessage = ({data}) => {
-  if (data.image) reference = buildIndex(data.image, data.pieces)
-  else self.postMessage(match(reference, data.patch))
+  if (data.image) {
+    reference = buildIndex(data.image, data.pieces)
+    track = liveMatcher(reference)
+  } else if (data.reset) {
+    track = liveMatcher(reference)
+  } else {
+    self.postMessage(data.live ? track(data.patch) : match(reference, data.patch))
+  }
 }
